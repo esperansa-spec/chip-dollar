@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chip-Dollar Cinematic</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* one dark world: night-blue stage, amber = chips / surplus / stocks, cyan = reserves / Treasuries, red = oil */
+  --bg:#060A13; --ink:#F1F3F7; --dim:#8A95A8; --amber:#FFB547; --cyan:#55D6E2; --red:#FF6B5E;
+  --display:"Instrument Serif","Iowan Old Style",Georgia,serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font-family:var(--mono)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 45%,rgba(0,0,0,.62) 100%)}
+#grain{position:fixed;inset:-64px;pointer-events:none;opacity:.075;animation:gr .5s steps(4) infinite}
+@keyframes gr{0%{transform:translate(0,0)}25%{transform:translate(-31px,17px)}50%{transform:translate(23px,-41px)}75%{transform:translate(-13px,-29px)}100%{transform:translate(0,0)}}
+#stage{position:fixed;left:50%;top:50%;width:1920px;height:1080px;transform-origin:0 0;pointer-events:none}
+.k{position:absolute;left:120px;top:84px;font:600 24px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.k b{color:var(--amber);font-weight:600}
+h1{position:absolute;left:116px;top:128px;width:1640px;font:400 92px/1.02 var(--display);letter-spacing:-.01em;text-wrap:balance}
+h1.big{top:300px;font-size:168px;line-height:.98;width:1680px}
+h1 em{font-style:italic;color:var(--amber)} h1 i{font-style:italic;color:var(--cyan)} h1 u{text-decoration:none;font-style:italic;color:var(--red)}
+.w{display:inline-block;opacity:0;transform:translateY(38px);filter:blur(10px);animation:rise .9s cubic-bezier(.2,.7,.1,1) forwards}
+@keyframes rise{to{opacity:1;transform:none;filter:blur(0)}}
+.sub{position:absolute;left:120px;font:400 46px/1.15 var(--display);color:var(--ink);opacity:0;transform:translateY(24px);transition:opacity .7s,transform .7s;width:1640px}
+.sub.on{opacity:1;transform:none}
+.sub em{font-style:italic;color:var(--amber)} .sub i{font-style:italic;color:var(--cyan)}
+.src{position:absolute;left:120px;bottom:44px;font:400 18px/1.3 var(--mono);color:#5F6A7D;letter-spacing:.02em;width:1500px}
+#hud{position:fixed;right:28px;bottom:20px;font:400 13px/1 var(--mono);color:#6B7689;letter-spacing:.14em;pointer-events:none}
+#bar{position:fixed;left:0;bottom:0;height:3px;background:var(--amber);width:0;transition:width .5s;opacity:.85}
+#hint{position:fixed;left:28px;bottom:20px;font:400 13px/1 var(--mono);color:#6B7689;letter-spacing:.14em;transition:opacity 1s;pointer-events:none}
+#flash{position:fixed;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 30%,rgba(255,220,160,.20) 48%,rgba(255,255,255,.34) 50%,rgba(120,220,235,.18) 52%,transparent 70%);transform:translateX(-110%);}
+#flash.go{animation:sweep .95s cubic-bezier(.5,0,.2,1)}
+@keyframes sweep{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+@media (prefers-reduced-motion:reduce){.w{animation-duration:.01s}#grain{animation:none}#flash.go{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<canvas id="fg"></canvas>
+<div id="vig"></div>
+<div id="grain"></div>
+<div id="flash"></div>
+<div id="stage"></div>
+<div id="hint">CLICK OR → TO ADVANCE · ← BACK · F FULLSCREEN · M MUSIC</div>
+<div id="hud"></div>
+<div id="bar"></div>
+<script>
+"use strict";
+const MKT={"sp":[["1970-01",90.31],["1970-04",85.95],["1970-07",75.72],["1970-10",84.37],["1971-01",93.49],["1971-04",103.0],["1971-07",99.0],["1971-10",97.29],["1972-01",103.3],["1972-04",108.8],["1972-07",107.2],["1972-10",109.6],["1973-01",118.4],["1973-04",110.3],["1973-07",105.8],["1973-10",109.8],["1974-01",96.11],["1974-04",92.46],["1974-07",79.31],["1974-10",69.44],["1975-01",72.56],["1975-04",84.72],["1975-07",92.49],["1975-10",88.57],["1976-01",96.86],["1976-04",101.9],["1976-07",104.2],["1976-10",101.9],["1977-01",103.8],["1977-04",99.05],["1977-07",100.2],["1977-10",93.74],["1978-01",90.25],["1978-04",92.71],["1978-07",97.19],["1978-10",100.6],["1979-01",99.71],["1979-04",102.1],["1979-07",102.7],["1979-10",104.5],["1980-01",110.9],["1980-04",103.0],["1980-07",119.8],["1980-10",130.2],["1981-01",133.0],["1981-04",134.4],["1981-07",129.1],["1981-10",119.8],["1982-01",117.3],["1982-04",116.3],["1982-07",109.4],["1982-10",132.7],["1983-01",144.3],["1983-04",157.7],["1983-07",167.0],["1983-10",167.7],["1984-01",166.4],["1984-04",157.6],["1984-07",151.1],["1984-10",164.8],["1985-01",171.6],["1985-04",180.6],["1985-07",192.5],["1985-10",186.2],["1986-01",208.2],["1986-04",238.0],["1986-07",240.2],["1986-10",237.4],["1987-01",264.5],["1987-04",289.3],["1987-07",310.1],["1987-10",280.2],["1988-01",250.5],["1988-04",262.6],["1988-07",269.1],["1988-10",277.4],["1989-01",285.4],["1989-04",302.3],["1989-07",331.9],["1989-10",347.4],["1990-01",339.97],["1990-04",338.18],["1990-07",360.03],["1990-10",307.12],["1991-01",325.49],["1991-04",379.68],["1991-07",380.23],["1991-10",386.88],["1992-01",416.08],["1992-04",407.41],["1992-07",415.05],["1992-10",412.5],["1993-01",435.23],["1993-04",443.08],["1993-07",447.29],["1993-10",463.9],["1994-01",472.99],["1994-04",447.23],["1994-07",451.4],["1994-10",463.81],["1995-01",465.25],["1995-04",507.91],["1995-07",557.37],["1995-10",582.92],["1996-01",614.42],["1996-04",647.17],["1996-07",644.07],["1996-10",701.46],["1997-01",766.22],["1997-04",763.93],["1997-07",925.29],["1997-10",951.16],["1998-01",963.36],["1998-04",1112.2],["1998-07",1156.58],["1998-10",1032.47],["1999-01",1248.77],["1999-04",1334.76],["1999-07",1380.99],["1999-10",1300.01],["2000-01",1425.59],["2000-04",1461.36],["2000-07",1473.0],["2000-10",1390.14],["2001-01",1335.63],["2001-04",1189.84],["2001-07",1204.45],["2001-10",1076.59],["2002-01",1140.21],["2002-04",1111.93],["2002-07",903.59],["2002-10",854.63],["2003-01",895.84],["2003-04",890.03],["2003-07",992.54],["2003-10",1038.73],["2004-01",1132.52],["2004-04",1133.36],["2004-07",1105.85],["2004-10",1117.21],["2005-01",1181.41],["2005-04",1164.43],["2005-07",1222.24],["2005-10",1191.96],["2006-01",1278.73],["2006-04",1302.17],["2006-07",1260.24],["2006-10",1363.38],["2007-01",1424.16],["2007-04",1463.64],["2007-07",1520.71],["2007-10",1539.66],["2008-01",1378.76],["2008-04",1370.47],["2008-07",1257.33],["2008-10",968.8],["2009-01",865.58],["2009-04",848.15],["2009-07",935.82],["2009-10",1067.66],["2010-01",1123.58],["2010-04",1197.32],["2010-07",1079.8],["2010-10",1171.58],["2011-01",1282.62],["2011-04",1331.51],["2011-07",1325.19],["2011-10",1207.22],["2012-01",1300.58],["2012-04",1386.43],["2012-07",1359.78],["2012-10",1437.82],["2013-01",1480.4],["2013-04",1570.7],["2013-07",1668.68],["2013-10",1720.03],["2014-01",1822.36],["2014-04",1864.26],["2014-07",1973.1],["2014-10",1937.27],["2015-01",2028.18],["2015-04",2094.86],["2015-07",2094.14],["2015-10",2024.81],["2016-01",1918.6],["2016-04",2075.54],["2016-07",2148.9],["2016-10",2143.02],["2017-01",2275.12],["2017-04",2359.31],["2017-07",2454.1],["2017-10",2557.0],["2018-01",2789.8],["2018-04",2653.63],["2018-07",2793.64],["2018-10",2785.46],["2019-01",2607.39],["2019-04",2903.8],["2019-07",2996.11],["2019-10",2977.68],["2020-01",3278.2],["2020-04",2761.98],["2020-07",3207.62],["2020-10",3418.7],["2021-01",3793.75],["2021-04",4141.18],["2021-07",4363.71],["2021-10",4460.71],["2022-01",4573.82],["2022-04",4391.3],["2022-07",3911.73],["2022-10",3726.05],["2023-01",3960.66],["2023-04",4121.47],["2023-07",4508.08],["2023-10",4269.4],["2024-01",4804.49],["2024-04",5112.49],["2024-07",5538.0],["2024-10",5792.32],["2025-01",5979.52],["2025-04",5369.5],["2025-07",6296.5],["2025-10",6735.69],["2026-01",6929.12],["2026-04",6957.01],["2026-07",7481.34],["2026-09",7669.41]],"y10":[["1970-01",7.79],["1970-04",7.39],["1970-07",7.46],["1970-10",7.33],["1971-01",6.24],["1971-04",5.83],["1971-07",6.73],["1971-10",5.93],["1972-01",5.95],["1972-04",6.19],["1972-07",6.11],["1972-10",6.48],["1973-01",6.46],["1973-04",6.67],["1973-07",7.13],["1973-10",6.79],["1974-01",6.99],["1974-04",7.51],["1974-07",7.81],["1974-10",7.9],["1975-01",7.5],["1975-04",8.23],["1975-07",8.06],["1975-10",8.14],["1976-01",7.74],["1976-04",7.56],["1976-07",7.83],["1976-10",7.41],["1977-01",7.21],["1977-04",7.37],["1977-07",7.33],["1977-10",7.52],["1978-01",7.96],["1978-04",8.15],["1978-07",8.64],["1978-10",8.64],["1979-01",9.1],["1979-04",9.18],["1979-07",8.95],["1979-10",10.3],["1980-01",10.8],["1980-04",11.47],["1980-07",10.25],["1980-10",11.75],["1981-01",12.57],["1981-04",13.68],["1981-07",14.28],["1981-10",15.15],["1982-01",14.59],["1982-04",13.87],["1982-07",13.95],["1982-10",10.91],["1983-01",10.46],["1983-04",10.4],["1983-07",11.38],["1983-10",11.54],["1984-01",11.67],["1984-04",12.63],["1984-07",13.36],["1984-10",12.16],["1985-01",11.38],["1985-04",11.43],["1985-07",10.31],["1985-10",10.24],["1986-01",9.19],["1986-04",7.3],["1986-07",7.3],["1986-10",7.43],["1987-01",7.08],["1987-04",8.02],["1987-07",8.45],["1987-10",9.52],["1988-01",8.67],["1988-04",8.72],["1988-07",9.06],["1988-10",8.8],["1989-01",9.09],["1989-04",9.18],["1989-07",8.02],["1989-10",8.01],["1990-01",8.21],["1990-04",8.79],["1990-07",8.47],["1990-10",8.72],["1991-01",8.09],["1991-04",8.04],["1991-07",8.27],["1991-10",7.53],["1992-01",7.03],["1992-04",7.48],["1992-07",6.84],["1992-10",6.59],["1993-01",6.6],["1993-04",5.97],["1993-07",5.81],["1993-10",5.33],["1994-01",5.75],["1994-04",6.97],["1994-07",7.3],["1994-10",7.74],["1995-01",7.78],["1995-04",7.06],["1995-07",6.28],["1995-10",6.04],["1996-01",5.65],["1996-04",6.51],["1996-07",6.87],["1996-10",6.53],["1997-01",6.58],["1997-04",6.89],["1997-07",6.22],["1997-10",6.03],["1998-01",5.54],["1998-04",5.64],["1998-07",5.46],["1998-10",4.53],["1999-01",4.72],["1999-04",5.18],["1999-07",5.79],["1999-10",6.11],["2000-01",6.66],["2000-04",5.99],["2000-07",6.05],["2000-10",5.74],["2001-01",5.16],["2001-04",5.14],["2001-07",5.24],["2001-10",4.57],["2002-01",5.04],["2002-04",5.21],["2002-07",4.65],["2002-10",3.94],["2003-01",4.05],["2003-04",3.96],["2003-07",3.98],["2003-10",4.29],["2004-01",4.15],["2004-04",4.35],["2004-07",4.5],["2004-10",4.1],["2005-01",4.22],["2005-04",4.34],["2005-07",4.18],["2005-10",4.46],["2006-01",4.42],["2006-04",4.99],["2006-07",5.09],["2006-10",4.73],["2007-01",4.76],["2007-04",4.69],["2007-07",5.0],["2007-10",4.53],["2008-01",3.74],["2008-04",3.68],["2008-07",4.01],["2008-10",3.81],["2009-01",2.52],["2009-04",2.93],["2009-07",3.56],["2009-10",3.39],["2010-01",3.73],["2010-04",3.85],["2010-07",3.01],["2010-10",2.54],["2011-01",3.39],["2011-04",3.46],["2011-07",3.0],["2011-10",2.15],["2012-01",1.97],["2012-04",2.05],["2012-07",1.53],["2012-10",1.75],["2013-01",1.91],["2013-04",1.76],["2013-07",2.58],["2013-10",2.62],["2014-01",2.86],["2014-04",2.71],["2014-07",2.54],["2014-10",2.3],["2015-01",1.88],["2015-04",1.94],["2015-07",2.32],["2015-10",2.07],["2016-01",2.09],["2016-04",1.81],["2016-07",1.5],["2016-10",1.76],["2017-01",2.43],["2017-04",2.3],["2017-07",2.32],["2017-10",2.36],["2018-01",2.58],["2018-04",2.87],["2018-07",2.89],["2018-10",3.15],["2019-01",2.71],["2019-04",2.53],["2019-07",2.06],["2019-10",1.71],["2020-01",1.76],["2020-04",0.66],["2020-07",0.62],["2020-10",0.79],["2021-01",1.08],["2021-04",1.64],["2021-07",1.32],["2021-10",1.58],["2022-01",1.76],["2022-04",2.75],["2022-07",2.9],["2022-10",3.98],["2023-01",3.53],["2023-04",3.46],["2023-07",3.9],["2023-10",4.8],["2024-01",4.06],["2024-04",4.54],["2024-07",4.25],["2024-10",4.1],["2025-01",4.63],["2025-04",4.28],["2025-07",4.39],["2025-10",4.06],["2026-01",4.21],["2026-04",4.32],["2026-07",4.6],["2026-09",4.99]],"gold":[["2000-01",284.0],["2000-04",280.0],["2000-07",282.0],["2000-10",270.0],["2001-01",265.0],["2001-04",260.0],["2001-07",268.0],["2001-10",283.0],["2002-01",282.0],["2002-04",303.0],["2002-07",313.0],["2002-10",317.0],["2003-01",357.0],["2003-04",328.0],["2003-07",351.0],["2003-10",379.0],["2004-01",414.0],["2004-04",403.0],["2004-07",398.0],["2004-10",420.0],["2005-01",424.0],["2005-04",429.0],["2005-07",424.0],["2005-10",470.0],["2006-01",550.0],["2006-04",611.0],["2006-07",634.0],["2006-10",586.0],["2007-01",631.0],["2007-04",679.0],["2007-07",665.0],["2007-10",755.0],["2008-01",890.0],["2008-04",910.0],["2008-07",940.0],["2008-10",807.0],["2009-01",859.0],["2009-04",890.0],["2009-07",934.0],["2009-10",1043.0],["2010-01",1118.0],["2010-04",1149.0],["2010-07",1193.0],["2010-10",1342.0],["2011-01",1360.0],["2011-04",1481.0],["2011-07",1573.0],["2011-10",1666.0],["2012-01",1654.0],["2012-04",1649.0],["2012-07",1594.0],["2012-10",1747.0],["2013-01",1672.0],["2013-04",1488.0],["2013-07",1286.0],["2013-10",1317.0],["2014-01",1244.0],["2014-04",1298.0],["2014-07",1311.0],["2014-10",1222.0],["2015-01",1251.0],["2015-04",1199.0],["2015-07",1128.0],["2015-10",1159.0],["2016-01",1098.0],["2016-04",1242.0],["2016-07",1337.0],["2016-10",1267.0],["2017-01",1192.0],["2017-04",1267.0],["2017-07",1237.0],["2017-10",1280.0],["2018-01",1331.0],["2018-04",1335.0],["2018-07",1238.0],["2018-10",1215.0],["2019-01",1292.0],["2019-04",1286.0],["2019-07",1413.0],["2019-10",1495.0],["2020-01",1561.0],["2020-04",1683.0],["2020-07",1847.0],["2020-10",1900.0],["2021-01",1867.0],["2021-04",1760.0],["2021-07",1808.0],["2021-10",1777.0],["2022-01",1816.0],["2022-04",1937.0],["2022-07",1733.0],["2022-10",1664.0],["2023-01",1898.0],["2023-04",2000.0],["2023-07",1951.0],["2023-10",1916.0],["2024-01",2034.0],["2024-04",2331.0],["2024-07",2398.0],["2024-10",2690.0],["2025-01",2710.0],["2025-04",3218.0],["2025-07",3340.0],["2025-10",4058.0],["2026-01",4753.0],["2026-04",4721.0],["2026-07",4073.0],["2026-10",4105.0]]};
+const A="#FFB547",C="#55D6E2",R="#FF6B5E",D="#8A95A8",INK="#F1F3F7";
+const yr=(a,y0)=>a.map((v,i)=>[y0+i,v]);
+const ym=s=>{const[y,m]=s.split("-");return +y+(+m-1)/12};
+const cum=(a)=>{let t=0;return a.map(([x,v])=>[x,t+=v])};
+const tn=v=>"$"+(Math.abs(v)>=1000?(v/1000).toFixed(1)+"tn":Math.round(v)+"bn");
+const bn=v=>"$"+Math.round(v)+"bn";
+
+/* ---------- data ---------- */
+// chips vs oil & gas exports, 4-quarter sum, $tn — read from Deutsche Bank chart (ITC Trade Map)
+const OIL=[[2010,1.10],[2010.5,1.42],[2011,1.72],[2011.5,2.15],[2012,2.42],[2012.3,2.43],[2012.6,2.38],[2013,2.32],[2013.3,2.34],[2013.7,2.42],[2014,2.41],[2014.5,2.38],[2014.8,2.27],[2015.2,1.85],[2015.5,1.45],[2015.8,1.22],[2016,1.06],[2016.3,.96],[2016.5,.90],[2016.8,.90],[2017,.98],[2017.5,1.08],[2018,1.20],[2018.5,1.36],[2018.8,1.43],[2019.2,1.44],[2019.5,1.40],[2020,1.35],[2020.3,1.20],[2020.5,1.06],[2020.8,.95],[2021,.91],[2021.2,1.04],[2021.5,1.22],[2021.8,1.45],[2022,1.62],[2022.5,2.05],[2022.8,2.11],[2023,2.12],[2023.2,2.00],[2023.5,1.85],[2023.8,1.78],[2024,1.74],[2024.2,1.76],[2024.5,1.73],[2025,1.63],[2025.3,1.55],[2025.7,1.47],[2026,1.41],[2026.25,1.51]];
+const CHIP=[[2010,.30],[2010.8,.36],[2011.3,.37],[2012.3,.36],[2012.8,.38],[2013.3,.42],[2013.8,.44],[2014.3,.42],[2015.3,.43],[2016.2,.42],[2016.4,.41],[2016.8,.42],[2017,.44],[2017.5,.48],[2017.8,.50],[2018.3,.60],[2018.8,.70],[2019.3,.69],[2019.5,.68],[2020,.70],[2020.5,.74],[2020.8,.77],[2021,.81],[2021.3,.88],[2021.5,.92],[2022,1.04],[2022.2,1.07],[2022.5,1.09],[2022.7,1.08],[2023,1.02],[2023.3,.98],[2023.5,.96],[2023.8,.95],[2024,.96],[2024.2,.99],[2024.5,1.01],[2025,1.07],[2025.3,1.12],[2025.5,1.17],[2025.8,1.25],[2026,1.38],[2026.25,1.59]];
+// FRED: WTI spot ($/bbl) and Saudi reserves ex gold ($bn), Jan & Jul 1970-86
+const WTI=[3.35,3.31,3.56,3.56,3.56,3.56,3.56,3.56,10.11,10.11,11.16,11.16,11.16,12.17,13.9,14.85,14.85,14.85,14.85,21.75,32.5,39.5,38,36,33.85,34.16,31.19,31.66,29.69,28.75,25.64,27.33,22.95,11.58].map((v,i)=>[1970+i/2,v]);
+const SAU=[.48,.6,.46,.9,1.24,1.95,2.51,3.55,3.73,8.22,15.65,20.65,23.26,24.49,26.38,28.48,28.86,20.87,19.03,18.23,18.59,19.72,25.07,27.9,32.67,30.64,22.85,25.03,27.71,23,24.67,26.44,24.24,20.13].map((v,i)=>[1970+i/2,v]);
+// World Bank BoP current account, $bn, 1999-2025
+const CN_CA=yr([21.1,20.5,17.4,35.4,43.1,68.9,132.4,231.8,353.2,420.6,243.3,237.8,136.1,215.4,148.2,236,293,191.3,188.7,24.1,90.3,223.7,297.4,404.1,257,462.3,735],1999);
+const KR_CA=yr([21.8,10.2,2.2,4.1,11.3,29.3,12.2,2.1,10.5,1.8,33.1,28,16.6,48.8,77.3,83,105.1,97.9,75.2,77.5,59.7,76.5,83.9,23.2,32.5,100,123.1,340.7],1999);
+// FRED/IMF total reserves ex gold, year-end, $bn
+const CN_RES=yr([158,168,216,291,408,614,822,1068,1530,1949,2416,2866,3203,3331,3840,3859,3345,3030,3159,3092,3127,3239,3314,3190,3301,3265,3425],1999);
+const KR_RES=yr([74,96,103,121,155,199,210,239,262,201,270,291,304,323,342,359,363,366,384,399,404,437,457,417,414,409,422],1999).concat([[2026.75,435]]);
+// Taiwan CBC: current account $bn 2011-2025 (+1H26), FX reserves year-end
+const TW_CA=yr([37.9,42.9,49.9,60.6,72.7,71.3,84,71.8,68.2,98.1,118.3,101.4,105.8,113.8,181],2011).concat([[2026,121]]);
+const TW_RES=yr([385.5,403.2,416.8,419,426,434.2,451.5,461.8,478.1,529.9,548.4,554.9,570.6,576.7,600],2011);
+const since=(ca,from,xmap)=>[[from,0]].concat(cum(ca.filter(p=>p[0]>from))).map(p=>xmap?xmap(p):p);
+const dRes=(res,from)=>{const b=res.find(p=>p[0]==from)[1];return res.filter(p=>p[0]>=from).map(([x,v])=>[x,v-b])};
+const CN_CUM=since(CN_CA,2014), CN_DR=dRes(CN_RES,2014);
+const KR_CUM=since(KR_CA,2014,p=>p[0]==2026?[2026.75,p[1]]:p), KR_DR=dRes(KR_RES,2014);
+const TW_CUM=since(TW_CA,2014,p=>p[0]==2026?[2026.5,p[1]]:p), TW_DR=dRes(TW_RES,2014);
+const ALL_CUM=CN_CUM.filter(p=>p[0]<=2025).map(([x,v],i)=>[x,v+KR_CUM[i][1]+TW_CUM[i][1]]);
+const ALL_DR=CN_DR.map(([x,v],i)=>[x,v+KR_DR[i][1]+TW_DR[i][1]]);
+// Korea 2026: cumulative current account vs change in reserves since Dec 2025, $bn (Bank of Korea)
+const K26_CA=[0,13.3,36.5,74.4,102.7,141.3,191,233.1,279.2,340.7].map((v,i)=>[i,v]);
+const K26_RES=[[0,0],[3,-4.4],[4,-.2],[5,-1.1],[6,-.7],[7,-.1],[8,14.2],[9,12.5]];
+// US Treasury TIC: mainland China holdings of Treasuries, $bn (Dec; latest Sep 2026)
+const CN_UST=yr([173,250,334,438,504,833,1010,1223,1152,1220,1270,1244,1246,1058,1185,1124,1070,1072,1040,867,816,759,684],2003).concat([[2026.5,618],[2026.67,564]]);
+// Fed Z.1 via FRED: rest-of-world holdings, year-end, $tn
+const ROW_EQ=yr([1.44,1.48,1.44,1.23,1.70,1.95,2.12,2.56,2.95,1.93,2.66,3.21,3.40,3.86,5.10,5.80,5.39,5.66,6.88,6.50,8.13,10.51,13.70,10.61,13.20,16.66,19.89],1999).concat([[2026.5,22.21]]);
+const ROW_UST=yr([1.27,1.02,1.04,1.24,1.52,1.85,2.03,2.10,2.35,3.08,3.69,4.44,5.01,5.57,5.79,6.16,6.14,6.00,6.21,6.27,6.84,7.07,7.74,7.19,7.94,8.62,9.27],1999).concat([[2026.25,9.36]]);
+const SP=MKT.sp.map(([d,v])=>[ym(d),v]), Y10=MKT.y10.map(([d,v])=>[ym(d),v]), GOLD=MKT.gold.map(([d,v])=>[ym(d),v]);
+// Korea Securities Depository: retail holdings of US stocks, $bn
+const K_RET=[[2018,4.7],[2019,8.4],[2020,37],[2021,67.8],[2022,44.2],[2023,68],[2024,112.1],[2026.4,200]];
+// National Pension Service: overseas equities, % of fund
+const NPS=[[2015,13.7],[2016,15.3],[2017,17.4],[2018,17.7],[2019,22.6],[2020,23],[2021,27],[2022,27.2],[2023,31],[2024,35.5],[2025.6,36.8]];
+// Microsoft + Alphabet + Amazon + Meta capex, $bn (2026 = company plans)
+const CAPEX=yr([73,97,128,151,148,224,413,725],2019);
+
+const yrs=(a,b,s)=>{const o=[];for(let y=a;y<=b;y+=s)o.push([y,String(y)]);return o};
+
+/* ---------- scenes ---------- */
+const S=[
+{k:"Asia · flows · 2026",big:1,h:"From petrodollar to <em>chip&#8209;dollar</em>",tint:A},
+{k:"The question",big:1,h:"Oil money bought <i>Treasuries.</i> Chip money buys <em>US stocks.</em>",tint:C},
+{k:"World exports · last four quarters",h:"Chips just passed <u>oil.</u>",tint:A,src:"Deutsche Bank, ITC Trade Map. Values read from DB chart, 16 Nov 2026.",
+ c:{x:[2010,2026.25],y:[0,2.6],xt:yrs(2010,2026,2),yt:[[0,"0"],[.5,"0.5"],[1,"1.0"],[1.5,"1.5"],[2,"2.0"],[2.5,"$2.5tn"]],
+  s:[{n:"Oil & gas",c:R,d:OIL,f:v=>"$"+v.toFixed(2)+"tn"},{n:"Chips",c:A,d:CHIP,b:1,f:v=>"$"+v.toFixed(2)+"tn",w:6}],
+  gap:[0,1],gc:[R,"#5BD68A"],notes:[{x:2012.3,y:2.43,t:"2012: oil 7× chips",b:0,c:R}]}},
+{k:"1970 – 1986",h:"The first windfall went to the <i>central bank.</i>",tint:R,src:"FRED: WTI spot price; Saudi Arabia total reserves excluding gold (IMF).",
+ c:{x:[1970,1986.5],y:[0,36],y2:[0,42],xt:yrs(1970,1986,2),yt:[[0,"0"],[10,"10"],[20,"20"],[30,"$30bn"]],
+  s:[{n:"Oil price",c:R,d:WTI,ax:2,f:v=>"$"+Math.round(v)+"/bbl"},{n:"Saudi reserves",c:C,d:SAU,b:1,f:bn,w:6}],
+  notes:[{x:1974,y:3.7,t:"1974: $4bn",b:1,c:C},{x:1978,y:28.9,t:"1978: $29bn",b:1,c:C}]}},
+{k:"The old loop",h:"State sells oil. State buys <i>Treasuries.</i>",tint:C,flow:[["Oil exports",R,"drop"],["State oil company",D,"rig"],["Central bank",C,"bank"],["US Treasuries",C,"bond"]]},
+{k:"Korea · current account",h:"Now the windfall is <em>chips.</em>",tint:A,src:"World Bank, Bank of Korea. 2026 = January to September only.",
+ c:{x:[1998.3,2026.7],y:[0,360],xt:yrs(2000,2026,2),yt:[[0,"0"],[100,"100"],[200,"200"],[300,"$300bn"]],
+  s:[{n:"Jan–Sep 2026",c:A,d:KR_CA,bars:1,lab:[27],f:bn}]}},
+{k:"Taiwan · current account",h:"Same story in <em>Taipei.</em>",tint:A,src:"Central Bank of the Republic of China (Taiwan). 2026 = first half only.",
+ c:{x:[2010.3,2026.7],y:[0,200],xt:yrs(2011,2026,1).map(p=>p[0]==2026?[2026,"1H26"]:p),yt:[[0,"0"],[50,"50"],[100,"100"],[150,"150"],[200,"$200bn"]],
+  s:[{n:"2025",c:A,d:TW_CA,bars:1,lab:[14,15],f:bn}]}},
+{k:"China · foreign reserves",h:"China's reserves stopped growing in <i>2014.</i>",tint:C,src:"FRED / IMF: total reserves excluding gold, year-end.",
+ c:{x:[1999,2025],y:[0,4200],xt:yrs(2000,2024,2),yt:[[0,"0"],[1000,"1"],[2000,"2"],[3000,"3"],[4000,"$4tn"]],
+  s:[{n:"Reserves",c:C,d:CN_RES,f:tn,w:6}],notes:[{x:2014,y:3859,t:"2014: $3.9tn",b:0,c:C}]}},
+{k:"China · since 2014",h:"<em>$3.2tn</em> earned. Reserves <i>fell.</i>",tint:A,src:"World Bank current account; FRED / IMF reserves. Cumulative from end-2014.",
+ c:{x:[2014,2025],y:[-700,3400],xt:yrs(2014,2025,1),yt:[[0,"0"],[1000,"1"],[2000,"2"],[3000,"$3tn"]],zero:1,
+  s:[{n:"Surplus earned",c:A,d:CN_CUM,f:tn,w:6,area:1},{n:"Reserves",c:C,d:CN_DR,b:1,f:v=>(v<0?"−":"+")+tn(Math.abs(v)),w:6}]}},
+{k:"Korea · since 2014",h:"<em>$1.2tn</em> earned. Reserves <i>flat.</i>",tint:A,src:"World Bank, Bank of Korea; FRED / IMF reserves. Through September 2026.",
+ c:{x:[2014,2026.75],y:[-150,1250],xt:yrs(2014,2026,2),yt:[[0,"0"],[400,"400"],[800,"800"],[1200,"$1,200bn"]],zero:1,
+  s:[{n:"Surplus earned",c:A,d:KR_CUM,f:tn,w:6,area:1},{n:"Reserves",c:C,d:KR_DR,b:1,f:v=>"+"+bn(v),w:6}]}},
+{k:"Korea · 2026 month by month",h:"<em>$341bn</em> in nine months. The central bank got <i>$13bn.</i>",tint:A,src:"Bank of Korea. Cumulative current account vs change in reserves from December 2025.",
+ c:{x:[0,9],y:[-30,360],xt:["Dec","Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep"].map((m,i)=>[i,m]),yt:[[0,"0"],[100,"100"],[200,"200"],[300,"$300bn"]],zero:1,
+  s:[{n:"Surplus earned",c:A,d:K26_CA,f:bn,w:6,area:1},{n:"Reserves",c:C,d:K26_RES,b:1,f:v=>"+"+bn(v),w:6}]}},
+{k:"Taiwan · since 2014",h:"<em>$1.2tn</em> earned. Reserves <i>+$0.2tn.</i>",tint:A,src:"Central Bank of the Republic of China (Taiwan). Through first half 2026; reserves to end-2025.",
+ c:{x:[2014,2026.5],y:[-150,1250],xt:yrs(2014,2026,2),yt:[[0,"0"],[400,"400"],[800,"800"],[1200,"$1,200bn"]],zero:1,
+  s:[{n:"Surplus earned",c:A,d:TW_CUM,f:tn,w:6,area:1},{n:"Reserves",c:C,d:TW_DR,b:1,f:v=>"+"+bn(v),w:6}]}},
+{k:"China + Korea + Taiwan · 2014 – 2025",h:"<em>$5.1tn</em> of surplus. Not one dollar of it in <i>reserves.</i>",tint:A,src:"World Bank, CBC Taiwan, FRED / IMF. Sum of three economies, cumulative from end-2014.",
+ c:{x:[2014,2025],y:[-900,5400],xt:yrs(2014,2025,1),yt:[[0,"0"],[1000,"1"],[2000,"2"],[3000,"3"],[4000,"4"],[5000,"$5tn"]],zero:1,
+  s:[{n:"Surplus earned",c:A,d:ALL_CUM,f:tn,w:7,area:1},{n:"Reserves",c:C,d:ALL_DR,b:1,f:v=>"−"+tn(Math.abs(v)),w:7}]}},
+{k:"Reason 1 · the seller changed",big:1,h:"The oil belonged to the <i>state.</i> The chips belong to <em>shareholders.</em>",tint:A},
+{k:"Reason 2 · central banks stepped back",h:"Beijing has been <i>selling</i> Treasuries.",tint:C,src:"US Treasury TIC via FRED. Year-end; latest September 2026.",
+ c:{x:[2003,2026.67],y:[0,1400],xt:yrs(2004,2026,2),yt:[[0,"0"],[400,"400"],[800,"800"],[1200,"$1,200bn"]],
+  s:[{n:"China's Treasuries",c:C,d:CN_UST,f:bn,w:6}],notes:[{x:2013,y:1270,t:"2013: $1.27tn",b:0,c:C}]}},
+{k:"Reason 2 · central banks stepped back",h:"After 2022, reserve managers chose <em>gold.</em>",tint:A,src:"Gold price, monthly average, $/oz.",
+ c:{x:[2000,2026.8],y:[0,4600],xt:yrs(2000,2026,2),yt:[[0,"0"],[1000,"1,000"],[2000,"2,000"],[3000,"3,000"],[4000,"$4,000"]],
+  s:[{n:"Gold",c:A,d:GOLD,f:v=>"$"+Math.round(v).toLocaleString("en-US"),w:5}],vl:[{x:2022.17,t:"Russia's reserves frozen"}]}},
+{k:"Reason 3 · returns moved",h:"Then, Treasuries paid <i>15%.</i>",tint:C,src:"US 10-year Treasury yield, quarterly.",
+ c:{x:[1970,2026.75],y:[0,16],xt:yrs(1970,2025,5),yt:[[0,"0"],[5,"5"],[10,"10"],[15,"15%"]],
+  s:[{n:"10-year yield",c:C,d:Y10,f:v=>v.toFixed(1)+"%",w:5}],notes:[{x:1981.75,y:15.3,t:"1981",b:0,c:C}]}},
+{k:"Reason 3 · returns moved",h:"Now the return is in <em>stocks.</em>",tint:A,src:"S&P 500, quarterly, log scale.",
+ c:{x:[1970,2026.75],y:[60,10000],log:1,xt:yrs(1970,2025,5),yt:[[100,"100"],[1000,"1,000"],[10000,"10,000"]],
+  s:[{n:"S&P 500",c:A,d:SP,f:v=>Math.round(v).toLocaleString("en-US"),w:5}],
+  band:[[1970,1982,"1970–82: flat"],[2016,2026.75,"2016–26: ×3.7"]]}},
+{k:"Reason 4 · savers got access",h:"Korean households now hold <em>$200bn</em> of US stocks.",tint:A,src:"Korea Securities Depository. Year-end; latest May 2026.",
+ c:{x:[2018,2026.4],y:[0,220],xt:yrs(2018,2026,1),yt:[[0,"0"],[50,"50"],[100,"100"],[150,"150"],[200,"$200bn"]],
+  s:[{n:"Retail US stocks",c:A,d:K_RET,f:bn,w:7,area:1,dots:1}]}},
+{k:"Reason 4 · savers got access",h:"Korea's pension fund doubled its <em>overseas equity</em> share.",tint:A,src:"National Pension Service. Overseas equities as % of fund; latest August 2025.",
+ c:{x:[2015,2025.6],y:[0,42],xt:yrs(2015,2025,1),yt:[[0,"0"],[10,"10"],[20,"20"],[30,"30"],[40,"40%"]],
+  s:[{n:"Overseas equities",c:A,d:NPS,f:v=>v.toFixed(1)+"%",w:7,area:1,dots:1}]}},
+{k:"Where it lands",h:"Foreigners own <em>twice</em> as much US stock as Treasuries.",tint:A,src:"Federal Reserve Z.1 via FRED: rest-of-world holdings. Equities to Q2 2026; Treasuries to Q1 2026.",
+ c:{x:[1999,2026.5],y:[0,24],xt:yrs(2000,2026,2),yt:[[0,"0"],[5,"5"],[10,"10"],[15,"15"],[20,"$20tn"]],
+  s:[{n:"Treasuries",c:C,d:ROW_UST,f:v=>"$"+v.toFixed(1)+"tn",w:6},{n:"US stocks",c:A,d:ROW_EQ,b:1,f:v=>"$"+v.toFixed(1)+"tn",w:7}],gap:[0,1],gc:[C,A]}},
+{k:"What funds it all",h:"Four US companies. <em>$725bn</em> of spending this year.",tint:A,src:"Microsoft, Alphabet, Amazon, Meta capital expenditure. 2026 = company plans.",
+ c:{x:[2018.3,2026.7],y:[0,800],xt:yrs(2019,2026,1),yt:[[0,"0"],[200,"200"],[400,"400"],[600,"600"],[800,"$800bn"]],
+  s:[{n:"2026 plan",c:A,d:CAPEX,bars:1,lab:[5,6,7],f:bn}]}},
+{k:"The new loop",h:"Every dollar goes round <em>again.</em>",tint:A,loop:["US cloud spending","Asian chipmakers","Private savers","US AI stocks"],sub:[1,"Cut the spending and exports <i>and</i> share prices fall together."]},
+{k:"What to watch",big:1,h:"Korean exports. Korean retail buying. <em>US equity inflows.</em>",tint:C},
+{k:"The takeaway",big:1,h:"The dollars still come home. Through the <em>stock market.</em>",tint:A,src:"For discussion only. Not investment advice. Sources: Deutsche Bank, World Bank, Bank of Korea, CBC Taiwan, FRED / IMF, US Treasury, Federal Reserve, KSD, NPS, company reports."}
+];
+S.forEach(s=>{let b=0;if(s.c){s.c.s.forEach(x=>b=Math.max(b,x.b||0));(s.c.notes||[]).forEach(x=>b=Math.max(b,x.b||0))}if(s.sub)b=Math.max(b,s.sub[0]);s.beats=b});
+
+/* ---------- stage ---------- */
+const bg=document.getElementById("bg"),fg=document.getElementById("fg"),stage=document.getElementById("stage");
+const g0=bg.getContext("2d"),g=fg.getContext("2d");
+let W,H,sc,ox,oy,dpr;
+function fit(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;sc=Math.min(W/1920,H/1080);ox=(W-1920*sc)/2;oy=(H-1080*sc)/2;
+ for(const c of[bg,fg]){c.width=W*dpr;c.height=H*dpr}
+ stage.style.transform=`translate(${-W/2+ox}px,${-H/2+oy}px) scale(${sc})`;g0.fillStyle="#060A13";g0.fillRect(0,0,bg.width,bg.height)}
+addEventListener("resize",fit);fit();
+(function(){const c=document.createElement("canvas");c.width=c.height=160;const x=c.getContext("2d"),im=x.createImageData(160,160);for(let i=0;i<im.data.length;i+=4){const v=Math.random()*255;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}x.putImageData(im,0,0);document.getElementById("grain").style.background=`url(${c.toDataURL()})`})();
+const RM=matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+let si=0,beat=0,tScene=0,P=[],subEl=null;
+const ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3);
+function words(html){ // wrap words for staggered rise, keeping inline tags
+ let i=0;return html.replace(/(<[^>]+>)|([^<\s]+)/g,(m,tag,w)=>tag?tag:`<span class="w" style="animation-delay:${(i++)*90+150}ms">${w}</span>`)}
+function show(n,b){
+ si=Math.max(0,Math.min(S.length-1,n));const s=S[si];beat=b==null?0:b;tScene=performance.now();P=[];
+ const top=s.big?0:0;
+ stage.innerHTML=`<div class="k">${String(si+1).padStart(2,"0")} <b>/</b> ${s.k}</div><h1 class="${s.big?"big":""}">${words(s.h)}</h1>`+
+  (s.sub?`<div class="sub" style="top:${s.loop?236:300}px">${s.sub[1]}</div>`:"")+(s.src?`<div class="src">${s.src}</div>`:"");
+ subEl=stage.querySelector(".sub");sync();
+ const f=document.getElementById("flash");f.classList.remove("go");void f.offsetWidth;f.classList.add("go");
+ document.getElementById("hud").textContent=String(si+1).padStart(2,"0")+" / "+S.length;
+ document.getElementById("bar").style.width=((si+1)/S.length*100)+"%";
+ if(si>0)document.getElementById("hint").style.opacity=0;
+}
+function sync(){if(subEl)subEl.classList.toggle("on",beat>=S[si].sub[0])}
+function next(){if(beat<S[si].beats){beat++;sync()}else if(si<S.length-1)show(si+1)}
+function prev(){if(beat>0){beat--;sync()}else if(si>0)show(si-1,S[si-1].beats)}
+/* soft generative pad: starts on the first click or key, M mutes */
+let AC=null,MG=null,mute=false;
+function music(){if(AC){if(AC.state=="suspended")AC.resume();return}try{const Xc=window.AudioContext||window.webkitAudioContext;AC=new Xc();MG=AC.createGain();MG.gain.value=0;MG.gain.linearRampToValueAtTime(.16,AC.currentTime+6);
+ const lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=1100;lp.Q.value=.3;
+ const dl=AC.createDelay(2);dl.delayTime.value=.73;const fb=AC.createGain();fb.gain.value=.45;const wet=AC.createGain();wet.gain.value=.5;
+ lp.connect(MG);lp.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(MG);MG.connect(AC.destination);
+ const ch=[[110,164.81,246.94,261.63,329.63],[87.31,174.61,220,261.63,329.63],[130.81,196,246.94,329.63,392],[98,196,246.94,293.66,329.63]];let n=0;
+ const play=()=>{const t=AC.currentTime,L=14;ch[n++%4].forEach((f,i)=>{for(const d of[-4,5]){const o=AC.createOscillator(),e=AC.createGain(),v=.09/(1+i*.25);o.type=i?"sine":"triangle";o.frequency.value=f;o.detune.value=d+i;e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(v,t+5);e.gain.setValueAtTime(v,t+L-5);e.gain.linearRampToValueAtTime(0,t+L+3);o.connect(e);e.connect(lp);o.start(t);o.stop(t+L+3.2)}});setTimeout(play,(L-2)*1000)};play()}catch(_){AC=null}}
+addEventListener("keydown",e=>{const k=e.key;music();
+ if(k=="m"||k=="M"){mute=!mute;if(MG){MG.gain.cancelScheduledValues(AC.currentTime);MG.gain.linearRampToValueAtTime(mute?0:.16,AC.currentTime+1.2)}return}
+ if(k=="ArrowRight"||k==" "||k=="PageDown"||k=="Enter"){e.preventDefault();next()}
+ else if(k=="ArrowLeft"||k=="PageUp"||k=="Backspace"){e.preventDefault();prev()}
+ else if(k=="Home")show(0);else if(k=="End")show(S.length-1);
+ else if(k=="f"||k=="F"){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(_){}}});
+addEventListener("click",e=>{music();e.clientX<innerWidth*.18?prev():next()});
+
+/* ---------- background: drifting money ---------- */
+const N=170,pt=[];for(let i=0;i<N;i++)pt.push({x:Math.random(),y:Math.random(),v:.25+Math.random()*.9,ph:Math.random()*6.28,c:Math.random()});
+function drawBg(t,dt){
+ g0.setTransform(dpr,0,0,dpr,0,0);g0.globalCompositeOperation="source-over";g0.fillStyle="rgba(6,10,19,.085)";g0.fillRect(0,0,W,H);
+ g0.globalCompositeOperation="lighter";const tint=S[si].tint;
+ for(const p of pt){p.x+=p.v*dt*.035;if(p.x>1.05){p.x=-.05;p.y=Math.random()}
+  const y=p.y+Math.sin(p.x*5+p.ph+t*.00015)*.035;
+  g0.fillStyle=p.c<.7?tint:(tint==C?A:C);g0.globalAlpha=.10+.16*p.v*(.5+.5*Math.sin(p.ph+t*.001));
+  const r=(1+p.v*1.6)*sc;g0.beginPath();g0.arc(p.x*W,y*H,r,0,6.28);g0.fill()}
+ g0.globalAlpha=1}
+
+/* ---------- charts ---------- */
+const PL={l:210,t:360,r:1500,b:930};
+function prog(key,on,dt,dur){let p=P[key]||0;const step=dt/(dur||1.6);p=on?Math.min(1,p+step):Math.max(0,p-step*2.5);if(RM)p=on?1:0;P[key]=p;return p}
+function chart(c,t,dt,a0){
+ const X=x=>PL.l+(x-c.x[0])/(c.x[1]-c.x[0])*(PL.r-PL.l);
+ const lg=c.log?Math.log:(v=>v);
+ const Yd=(d)=>y=>PL.b-(lg(y)-lg(d[0]))/(lg(d[1])-lg(d[0]))*(PL.b-PL.t);
+ const Y=Yd(c.y),Y2=c.y2?Yd(c.y2):Y;
+ g.globalAlpha=a0;g.font="400 22px JetBrains Mono, monospace";g.textBaseline="middle";
+ // grid
+ g.lineWidth=1;for(const[v,l]of c.yt){g.strokeStyle="rgba(255,255,255,.07)";g.beginPath();g.moveTo(PL.l,Y(v));g.lineTo(PL.r,Y(v));g.stroke();g.fillStyle="#6B7689";g.textAlign="right";g.fillText(l,PL.l-18,Y(v))}
+ g.textAlign="center";for(const[v,l]of c.xt){g.fillStyle="#6B7689";g.fillText(l,X(v),PL.b+34)}
+ if(c.zero){g.strokeStyle="rgba(255,255,255,.35)";g.beginPath();g.moveTo(PL.l,Y(0));g.lineTo(PL.r,Y(0));g.stroke()}
+ if(c.band){for(const[x0,x1,l]of c.band){const p=prog("band"+x0,performance.now()-tScene>1800,dt,.8);g.globalAlpha=a0*p;g.fillStyle="rgba(255,255,255,.055)";g.fillRect(X(x0),PL.t,X(x1)-X(x0),PL.b-PL.t);g.fillStyle=INK;g.font="600 24px JetBrains Mono, monospace";g.textAlign="center";g.fillText(l,(X(x0)+X(x1))/2,PL.t+28)}g.globalAlpha=a0}
+ if(c.vl){for(const v of c.vl){const p=prog("vl"+v.x,performance.now()-tScene>1500,dt,.8);g.globalAlpha=a0*p;g.strokeStyle=INK;g.setLineDash([6,8]);g.lineWidth=1.5;g.beginPath();g.moveTo(X(v.x),PL.b);g.lineTo(X(v.x),PL.t+40);g.stroke();g.setLineDash([]);g.fillStyle=INK;g.font="600 24px JetBrains Mono, monospace";g.textAlign="right";g.fillText(v.t,X(v.x)-14,PL.t+52)}g.globalAlpha=a0}
+ if(c.gap){const da=c.s[c.gap[0]].d,db=c.s[c.gap[1]].d,iv=(d,x)=>{for(let i=1;i<d.length;i++)if(x<=d[i][0]){const u=(x-d[i-1][0])/(d[i][0]-d[i-1][0]);return d[i-1][1]+(d[i][1]-d[i-1][1])*u}return d[d.length-1][1]};
+  const x0=Math.max(da[0][0],db[0][0]),x1=Math.min(da[da.length-1][0],db[db.length-1][0]),p=Math.min(ease(P["s"+c.gap[0]]||0),ease(P["s"+c.gap[1]]||0)),n=260,dx=(x1-x0)/n;
+  for(let i=0;i<n*p;i++){const xa=x0+i*dx,xb=xa+dx,a1=iv(da,xa),a2=iv(da,xb),b1=iv(db,xa),b2=iv(db,xb);g.globalAlpha=a0*.26;g.fillStyle=(a1+a2>b1+b2)?c.gc[0]:c.gc[1];g.beginPath();g.moveTo(X(xa),Y(a1));g.lineTo(X(xb)+.6,Y(a2));g.lineTo(X(xb)+.6,Y(b2));g.lineTo(X(xa),Y(b1));g.fill()}g.globalAlpha=a0}
+ const tips=[];
+ c.s.forEach((s,k)=>{
+  const on=beat>=(s.b||0)&&(performance.now()-tScene>500||beat>0);const p=ease(prog("s"+k,on,dt,s.bars?1.4:2.0));if(p<=0)return;
+  const yy=s.ax==2?Y2:Y,d=s.d;g.globalAlpha=a0;
+  if(s.bars){const bw=(X(d[1][0])-X(d[0][0]))*.64;d.forEach(([x,v],i)=>{const q=ease(Math.min(1,Math.max(0,p*1.6-i/d.length*.6)));const hi=s.lab&&s.lab.includes(i);
+    const top=yy(c.y[0]+(v-c.y[0])*q);g.fillStyle=s.c;g.globalAlpha=a0*(i==d.length-1?1:hi?.72:.34);if(i==d.length-1){g.shadowColor=s.c;g.shadowBlur=34}g.fillRect(X(x)-bw/2,top,bw,PL.b-top);g.shadowBlur=0;
+    if(hi&&q>.6){g.globalAlpha=a0*(q-.6)/.4;g.fillStyle=i==d.length-1?s.c:INK;g.font=(i==d.length-1?"600 34px":"600 24px")+" JetBrains Mono, monospace";g.textAlign="center";g.fillText(s.f(v),X(x),top-26)}});
+   g.globalAlpha=a0;return}
+  // partial polyline
+  const xe=d[0][0]+(d[d.length-1][0]-d[0][0])*p;let px=[],last;
+  for(let i=0;i<d.length;i++){if(d[i][0]<=xe)px.push(d[i]);else{const a=d[i-1],b=d[i],u=(xe-a[0])/(b[0]-a[0]);px.push([xe,c.log?Math.exp(Math.log(a[1])+(Math.log(b[1])-Math.log(a[1]))*u):a[1]+(b[1]-a[1])*u]);break}}
+  last=px[px.length-1];
+  if(s.area){const gr=g.createLinearGradient(0,PL.t,0,PL.b);gr.addColorStop(0,s.c+"55");gr.addColorStop(1,s.c+"00");g.fillStyle=gr;g.beginPath();g.moveTo(X(px[0][0]),yy(c.zero?0:c.y[0]));px.forEach(q=>g.lineTo(X(q[0]),yy(q[1])));g.lineTo(X(last[0]),yy(c.zero?0:c.y[0]));g.fill()}
+  g.strokeStyle=s.c;g.lineWidth=s.w||4;g.lineJoin="round";g.lineCap="round";g.shadowColor=s.c;g.shadowBlur=22;g.beginPath();px.forEach((q,i)=>i?g.lineTo(X(q[0]),yy(q[1])):g.moveTo(X(q[0]),yy(q[1])));g.stroke();
+  if(s.dots){g.fillStyle="#060A13";g.lineWidth=3;px.slice(0,p<1?-1:undefined).forEach(q=>{g.beginPath();g.arc(X(q[0]),yy(q[1]),7,0,6.28);g.fill();g.stroke()})}
+  const pu=1+.25*Math.sin(t*.005);g.fillStyle=s.c;g.beginPath();g.arc(X(last[0]),yy(last[1]),9*pu,0,6.28);g.fill();g.shadowBlur=0;
+  tips.push({y:yy(last[1]),x:X(last[0]),s,v:last[1]});
+ });
+ // tip labels in right margin, pushed apart
+ tips.sort((a,b)=>a.y-b.y);for(let i=1;i<tips.length;i++)if(tips[i].y-tips[i-1].y<92){const m=(tips[i].y+tips[i-1].y)/2;tips[i-1].y=m-46;tips[i].y=m+46}
+ for(const tp of tips){const lx=Math.max(tp.x+28,PL.r+28);g.textAlign="left";g.fillStyle=tp.s.c;g.font="600 44px JetBrains Mono, monospace";g.fillText(tp.s.f(tp.v),lx,tp.y-8);g.fillStyle=INK;g.font="400 22px JetBrains Mono, monospace";g.fillText(tp.s.n,lx,tp.y+30)}
+ for(const[k,n]of(c.notes||[]).entries()){const sr=c.s.find(s=>s.c==n.c)||c.s[0];const d=sr.d,frac=(n.x-d[0][0])/(d[d.length-1][0]-d[0][0]);
+  const on=beat>=(n.b||0)&&(P["s"+c.s.indexOf(sr)]||0)>=Math.min(.98,frac);const p=prog("n"+k,on,dt,.5);if(p<=0)continue;
+  const yy=sr.ax==2?Y2:Y;g.globalAlpha=a0*p;g.fillStyle=n.c;g.beginPath();g.arc(X(n.x),yy(n.y),8,0,6.28);g.fill();g.fillStyle=INK;g.font="600 24px JetBrains Mono, monospace";g.textAlign="center";g.fillText(n.t,X(n.x),yy(n.y)-34)}
+ g.globalAlpha=1}
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function node(x,y,l,c,a){g.globalAlpha=a;g.fillStyle="rgba(10,16,30,.85)";g.strokeStyle=c;g.lineWidth=2;rr(x-150,y-34,300,68,34);g.fill();g.stroke();g.fillStyle=INK;g.font="600 24px JetBrains Mono, monospace";g.textAlign="center";g.textBaseline="middle";g.fillText(l,x,y)}
+function icon(k,x,y,c,a,t){g.save();g.translate(x,y);g.strokeStyle=c;g.lineJoin="round";g.lineCap="round";
+ for(let r=0;r<3;r++){const q=((t*.0003+r/3)%1);g.globalAlpha=a*.35*(1-q);g.lineWidth=1.5;g.beginPath();g.arc(0,0,70+q*90,0,6.28);g.stroke()}
+ g.globalAlpha=a;g.fillStyle="rgba(10,16,30,.92)";g.lineWidth=3;g.shadowColor=c;g.shadowBlur=40;g.beginPath();g.arc(0,0,66,0,6.28);g.fill();g.stroke();g.shadowBlur=0;g.beginPath();
+ if(k=="drop"){g.moveTo(0,-32);g.bezierCurveTo(30,2,26,32,0,32);g.bezierCurveTo(-26,32,-30,2,0,-32)}
+ else if(k=="rig"){g.moveTo(-22,30);g.lineTo(0,-34);g.lineTo(22,30);g.moveTo(-15,10);g.lineTo(15,10);g.moveTo(-8,-10);g.lineTo(8,-10);g.moveTo(-15,10);g.lineTo(8,-10);g.moveTo(-32,30);g.lineTo(32,30)}
+ else if(k=="bank"){g.moveTo(-32,-10);g.lineTo(0,-32);g.lineTo(32,-10);g.closePath();for(const u of[-20,0,20]){g.moveTo(u,-2);g.lineTo(u,20)}g.moveTo(-34,30);g.lineTo(34,30)}
+ else if(k=="bond"){g.rect(-24,-32,48,64);g.moveTo(-12,-16);g.lineTo(12,-16);g.moveTo(-12,-3);g.lineTo(12,-3);g.moveTo(-12,10);g.lineTo(0,10);g.moveTo(18,18);g.arc(11,18,7,0,6.28)}
+ else if(k=="cloud"){g.arc(-18,10,15,Math.PI*.5,Math.PI*1.5);g.arc(0,-6,20,Math.PI*1.15,Math.PI*1.9);g.arc(20,10,15,Math.PI*1.5,Math.PI*.5);g.closePath()}
+ else if(k=="chip"){g.rect(-20,-20,40,40);g.rect(-8,-8,16,16);for(const u of[-12,0,12]){g.moveTo(u,-20);g.lineTo(u,-33);g.moveTo(u,20);g.lineTo(u,33);g.moveTo(-20,u);g.lineTo(-33,u);g.moveTo(20,u);g.lineTo(33,u)}}
+ else if(k=="people"){g.arc(-12,-14,11,0,6.28);g.moveTo(-32,28);g.arc(-12,28,20,Math.PI,0);g.moveTo(28,-6);g.arc(19,-6,9,0,6.28);g.moveTo(14,14);g.arc(22,28,15,Math.PI*1.35,0)}
+ else if(k=="up"){g.moveTo(-32,26);g.lineTo(-10,4);g.lineTo(2,16);g.lineTo(30,-22);g.moveTo(12,-24);g.lineTo(30,-22);g.lineTo(28,-4)}
+ g.stroke();g.restore()}
+function bead(x,y,r,c,a){g.globalAlpha=a;g.fillStyle=c;g.shadowColor=c;g.shadowBlur=26;g.beginPath();g.arc(x,y,r,0,6.28);g.fill();g.shadowBlur=0;g.globalAlpha=a*.9;g.fillStyle="#fff";g.beginPath();g.arc(x,y,r*.38,0,6.28);g.fill()}
+function flow(f,t,a0){const y=560,xs=f.map((_,i)=>300+i*440),el=(performance.now()-tScene)/1000;
+ // art: light fan behind the pipeline
+ g.save();g.globalCompositeOperation="lighter";for(let i=0;i<22;i++){const u=i/21,yy=y+(u-.5)*520;g.globalAlpha=a0*.05*(1-Math.abs(u-.5)*2);g.strokeStyle=u<.5?R:C;g.lineWidth=1.5;g.beginPath();g.moveTo(120,y+(u-.5)*40);g.bezierCurveTo(700,yy,1220,yy,1800,y+(u-.5)*40);g.stroke()}
+ const gr=g.createLinearGradient(xs[0],0,xs[3],0);gr.addColorStop(0,R);gr.addColorStop(.5,D);gr.addColorStop(1,C);g.globalAlpha=a0*.10;g.strokeStyle=gr;g.lineWidth=70;g.lineCap="round";g.beginPath();g.moveTo(xs[0],y);g.lineTo(xs[3],y);g.stroke();g.globalAlpha=a0*.5;g.lineWidth=2;g.beginPath();g.moveTo(xs[0],y);g.lineTo(xs[3],y);g.stroke();g.restore();
+ for(let i=0;i<f.length-1;i++){const a=ease((el-.7-i*.5)/.6);if(a<=0)continue;const c=f[i+1][1]==D?f[i][1]:f[i+1][1],x0=xs[i]+70,L=300;
+  for(let j=0;j<6;j++){const u=((t*.00042+j/6)%1);for(let m=6;m>=0;m--){const uu=u-m*.022;if(uu<0)continue;bead(x0+uu*L,y+Math.sin(uu*9+j)*5,(11-m*1.3),c,a0*a*Math.sin(u*3.14)*(m?(.5-m*.07):1))}}}
+ f.forEach(([l,c,k],i)=>{const a=a0*ease((el-.4-i*.5)/.6);icon(k,xs[i],y,c,a,t+i*400);node(xs[i],y+140,l,c,a)});g.globalAlpha=1}
+function loop(l,t,a0){const cx=960,cy=668,rx=600,ry=190,el=(performance.now()-tScene)/1000,slow=beat>=1,ic=["cloud","chip","people","up"];
+ P.sp=(P.sp==null?1:P.sp)+((slow?.12:1)-(P.sp==null?1:P.sp))*.04;P.lp=(P.lp||0)+.0042*P.sp;const col=slow?R:A,a1=a0*ease((el-.5)/1);
+ // art: big dollar, turning rings
+ g.save();g.globalAlpha=a1*.07;g.fillStyle=col;g.font="italic 400 520px Instrument Serif, Georgia, serif";g.textAlign="center";g.textBaseline="middle";g.fillText("$",cx,cy+20);
+ g.globalCompositeOperation="lighter";for(let r=0;r<4;r++){g.globalAlpha=a1*(.22-r*.04);g.strokeStyle=r%2?C:col;g.lineWidth=1.5;g.setLineDash([4+r*6,14+r*8]);g.lineDashOffset=(r%2?1:-1)*t*.02*P.sp;g.beginPath();g.ellipse(cx,cy,rx*(.42+r*.22),ry*(.42+r*.22),0,0,6.28);g.stroke()}g.setLineDash([]);
+ g.globalAlpha=a1*.10;g.strokeStyle=col;g.lineWidth=46;g.beginPath();g.ellipse(cx,cy,rx,ry,0,0,6.28);g.stroke();g.globalAlpha=a1*.6;g.lineWidth=2;g.beginPath();g.ellipse(cx,cy,rx,ry,0,0,6.28);g.stroke();g.restore();
+ const ab=a0*ease((el-1)/1);for(let j=0;j<32;j++){const u0=(P.lp+j/32)*6.28;for(let m=5;m>=0;m--){const u=u0-m*.02;bead(cx+Math.cos(u)*rx,cy+Math.sin(u)*ry,(j%4==0?13:9)-m*1.4,col,ab*(m?(.45-m*.07):1)*(slow?.75:1))}}
+ l.forEach((n,i)=>{const u=-Math.PI+i*Math.PI/2,x=cx+Math.cos(u)*rx,y=cy+Math.sin(u)*ry,c=i==0||i==3?col:C,a=a0*ease((el-.3-i*.35)/.6);icon(ic[i],x,y,c,a,t+i*500);node(x,y+(i==1?-112:112),n,c,a)});g.globalAlpha=1}
+
+let lt=performance.now();
+function frame(t){const dt=Math.min(.05,(t-lt)/1000);lt=t;drawBg(t,dt*60);
+ g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,fg.width,fg.height);
+ const a0=RM?1:ease((t-tScene)/700),z=1+.05*(1-a0);
+ g.setTransform(dpr*sc*z,0,0,dpr*sc*z,dpr*(ox-960*sc*(z-1)),dpr*(oy-540*sc*(z-1)));
+ const s=S[si];if(s.c)chart(s.c,t,dt,a0);else if(s.flow)flow(s.flow,t,a0);else if(s.loop)loop(s.loop,t,a0);
+ requestAnimationFrame(frame)}
+show(0);requestAnimationFrame(frame);
+window.__go=(n,b)=>{show(n,b);tScene-=6000;for(const k in P)P[k]=1};
+</script>
+</body>
+</html>
